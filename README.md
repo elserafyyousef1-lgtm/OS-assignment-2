@@ -14,6 +14,7 @@ OS-assignment-2/
 ├── simple_program.c     # Exercise 6: simple program to inspect with ldd
 ├── makefile             # compiles and runs all the examples
 ├── answers.txt          # explanation of every example + job of the Linker and the Loader
+├── screenshots/         # screenshots of compiling and running every exercise
 ├── README.md
 └── LICENSE              # MIT License
 ```
@@ -88,6 +89,36 @@ kill -CONT <PID>
 ```bash
 make clean
 ```
+
+## Screenshots
+
+Exercise 1: Using fork()
+
+![Exercise 1](screenshots/exercise1_fork.jpg)
+
+Exercise 2: Starting processes in the background
+
+![Exercise 2](screenshots/exercise2_background.jpg)
+
+Exercise 3: Stopping processes
+
+![Exercise 3](screenshots/exercise3_kill.jpg)
+
+Exercise 4: Pausing and resuming a process
+
+![Exercise 4](screenshots/exercise4_stop_cont.jpg)
+
+Exercise 5: Role of the Linker
+
+![Exercise 5](screenshots/exercise5_linker.jpg)
+
+Exercise 6: Role of the Loader
+
+![Exercise 6](screenshots/exercise6_loader.jpg)
+
+makefile: `make clean`, `make` and `make run`
+
+![makefile](screenshots/makefile_make_run.jpg)
 
 ## Contributing
 
