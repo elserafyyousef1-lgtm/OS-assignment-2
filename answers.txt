@@ -1,0 +1,256 @@
+CSE233 - Operating Systems
+Assignment 2: Basic forks and C Style Development
+(Lab 5 - Process Management, Lab 4 - make and README)
+======================================================================
+
+Files
+-----
+process_creation.c  -> Exercise 1 (fork)
+file1.c, file2.c    -> Exercise 5 (Role of the Linker)
+simple_program.c    -> Exercise 6 (Role of the Loader)
+makefile            -> compiles and runs the examples
+Exercises 2, 3 and 4 are terminal commands (no C code), they are
+answered below with the commands from the lab.
+
+
+======================================================================
+Exercise 1: Using fork() in C            (process_creation.c)
+======================================================================
+Code:
+
+    #include <stdio.h>
+    #include <unistd.h>
+
+    int main() {
+        pid_t pid = fork();
+
+        if (pid == 0) {
+            printf("This is the child process. PID: %d\n", getpid());
+        } else if (pid > 0) {
+            printf("This is the parent process. PID: %d\n", getpid());
+        } else {
+            printf("Fork failed!\n");
+        }
+
+        return 0;
+    }
+
+What it does:
+- fork() is a system call that creates a new process (the child) by
+  making a copy of the process that called it (the parent).
+  After fork() there are TWO processes running the same program, both
+  continue from the line after fork().
+- fork() returns a different value in each process:
+      pid == 0   -> this is the child process
+      pid > 0    -> this is the parent process (pid = the child's PID)
+      pid < 0    -> fork failed, no child process was created
+- The if / else if / else checks the return value, so each process
+  prints its own message.
+- getpid() returns the PID (Process ID) of the process that calls it,
+  so the parent and the child print different PIDs.
+- The parent and the child run at the same time, so the order of the
+  two lines depends on the CPU scheduler.
+
+Compile and run:
+    gcc process_creation.c -o process_creation
+    ./process_creation
+
+Sample output (the PIDs change every run):
+    This is the parent process. PID: 2345
+    This is the child process. PID: 2346
+
+
+======================================================================
+Exercise 2: Starting Processes in the Background
+======================================================================
+Commands:
+    sleep 300 &
+    jobs
+
+What it does:
+- sleep 300 creates a process that waits (does nothing) for 300 seconds.
+- The & operator runs the command in the background, so the terminal
+  is not blocked and we can type other commands while it is running.
+  The shell prints the job number and the PID of the process:
+      [1] 2400
+- jobs lists the background jobs started from this terminal and their
+  state:
+      [1]+  Running                 sleep 300 &
+
+
+======================================================================
+Exercise 3: Stopping Processes
+======================================================================
+1- Find the PID of the sleep process:
+       ps aux | grep sleep
+   - ps aux shows all the running processes (a = processes of all users,
+     u = show the user/owner and CPU/memory usage, x = also show
+     processes that are not attached to a terminal).
+   - | (pipe) sends the output of ps to grep, and grep keeps only the
+     lines that contain "sleep". The PID is the 2nd column:
+       user   2400  0.0  0.0  ...  sleep 300
+       user   2410  0.0  0.0  ...  grep --color=auto sleep
+     (the 2nd line is the grep command itself)
+
+2- Stop the process:
+       kill <PID>          e.g.   kill 2400
+   - kill sends a signal to the process. By default it sends SIGTERM,
+     which tells the process to terminate.
+
+3- Verify the process is no longer running:
+       ps aux | grep sleep
+   - The "sleep 300" line is not there anymore (only the grep line),
+     so the process was stopped.
+
+
+======================================================================
+Exercise 4: Pausing and Resuming a Process
+======================================================================
+(start a process first, like Exercise 2:  sleep 300 &  and get its PID
+ with  ps aux | grep sleep)
+
+- Pause a process:
+      kill -STOP <PID>
+  Sends the SIGSTOP signal. The process is paused (suspended): it stays
+  in memory but does not run on the CPU. In ps aux its STAT column
+  becomes T (stopped) and jobs shows it as "Stopped".
+
+- Resume the process:
+      kill -CONT <PID>
+  Sends the SIGCONT signal. The paused process continues running from
+  where it stopped. In ps aux its STAT goes back to S (sleeping) and
+  jobs shows it as "Running".
+
+
+======================================================================
+Exercise 5: Role of the Linker            (file1.c + file2.c)
+======================================================================
+file1.c:
+
+    #include <stdio.h>
+
+    void hello() {
+        printf("Hello from file1!\n");
+    }
+
+file2.c:
+
+    void hello();
+
+    int main() {
+        hello();
+        return 0;
+    }
+
+What it does:
+- file1.c DEFINES the function hello() (it has the body of the function).
+- file2.c only DECLARES hello() (void hello();) without its body, and
+  main() calls it.
+- gcc file1.c file2.c -o output_program
+  gcc compiles each .c file separately into object code. In the object
+  code of file2.c the call to hello() is not resolved (the compiler does
+  not know where hello() is). Then the LINKER combines the two object
+  files, finds hello() in file1, connects the call in main() to it, adds
+  the C library that has printf(), and produces ONE executable file:
+  output_program.
+
+Compile and run:
+    gcc file1.c file2.c -o output_program
+    ./output_program
+
+Output:
+    Hello from file1!
+
+Task: Modify one of the files, recompile, and observe the impact of linking.
+a) Change the message in file1.c, for example:
+       printf("Hello from file1 - modified!\n");
+   then recompile with  gcc file1.c file2.c -o output_program  (or make).
+   The output changes to the new message, although file2.c (that has
+   main) was not changed, because the linker connects main() to the new
+   hello() from file1.
+b) Rename the function in file1.c (for example void hello2()) and
+   recompile. Each file still compiles, but the LINKER fails:
+       undefined reference to `hello'
+       collect2: error: ld returned 1 exit status
+   because the linker cannot find the definition of hello() in any
+   object file. This shows that it is the linker that connects the
+   functions between the different files.
+
+
+======================================================================
+Exercise 6: Role of the Loader            (simple_program.c)
+======================================================================
+Code:
+
+    #include <stdio.h>
+
+    int main() {
+        printf("This is a simple program.\n");
+        return 0;
+    }
+
+Compile, run and list the dynamic libraries:
+    gcc simple_program.c -o simple_program
+    ./simple_program
+    ldd simple_program
+
+Output of the program:
+    This is a simple program.
+
+Output of ldd (Ubuntu 64-bit, the addresses change every time):
+    linux-vdso.so.1 (0x00007ffd...)
+    libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007f...)
+    /lib64/ld-linux-x86-64.so.2 (0x00007f...)
+
+Task: Identify which shared libraries are dynamically loaded when the
+program runs.
+- libc.so.6 : the standard C library. printf() is inside it. gcc links
+  dynamically by default, so the code of printf() is not copied inside
+  the executable, it is loaded from libc.so.6 when the program runs.
+- /lib64/ld-linux-x86-64.so.2 : the dynamic loader. It loads the shared
+  libraries that the program needs (libc.so.6) into memory and connects
+  them to the program when it starts.
+- linux-vdso.so.1 : a virtual shared library that the kernel itself puts
+  in the memory of every process (it is not a file on the disk). It is
+  used to make some system calls faster.
+
+
+======================================================================
+What is the job of the Linker?
+======================================================================
+Source Code -> Translator -> Object Code -> Linker -> Executable file
+            -> Loader -> Memory
+
+The translator (compiler) translates each source file to object code.
+The object code can not run by itself, because it may use functions
+that are in other files or in libraries. The Linker:
+1. Combines all the object files of the program (like file1 and file2)
+   into one file.
+2. Resolves the symbols: connects every call to a function (or use of a
+   variable) with its definition, like the call to hello() in file2.c
+   with hello() in file1.c. If a definition is not found it gives an
+   "undefined reference" error.
+3. Links the libraries: copies the library code into the program
+   (static linking) or writes which shared libraries the program needs
+   (dynamic linking), like libc.so.6 for printf().
+4. Relocation: gives the final memory addresses to the code and data and
+   fixes all the addresses inside the code.
+5. Produces the final executable file (like output_program).
+
+
+======================================================================
+What is the job of the Loader?
+======================================================================
+The Loader is the part of the operating system that loads the
+executable file into memory and starts it. When we run ./simple_program:
+1. It reads the executable file from the disk and checks its format.
+2. It allocates memory for the program (code, data, heap and stack).
+3. It copies (loads) the code and data of the program into main memory.
+4. It loads the shared libraries that the program needs into memory
+   (on Linux this is done by the dynamic loader ld-linux-x86-64.so.2,
+   for example libc.so.6) and connects them to the program.
+5. It prepares the stack with the program arguments (argc, argv), then
+   jumps to the start of the program so main() starts executing.
+
+In Exercise 6, ldd showed the shared libraries that the loader loads
+into memory when simple_program runs.
